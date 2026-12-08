@@ -1398,35 +1398,11 @@ function vxCloseProfileFeature(){document.getElementById('vxProfileFeaturePanel'
   });
   if(typeof window.setYouTubeHomeStatus==='function')window.setYouTubeHomeStatus('');
  };
- // Download only actual media files supplied by a provider. Embedded player URLs are not media files.
+ // Do not label a saved watch-list reference as a video download. Only download direct, permitted media URLs.
  window.downloadVaronexaVideo=function(item){
-  if(!item||typeof item!=='object'){window.showToast?.('No downloadable media was supplied for this item.');return false;}
-  const cleanName=(item.title||'varonexa-download').toString().replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,90)||'varonexa-download';
-  const candidates=[];
-  const add=(url,label)=>{if(typeof url==='string'&&url.trim())candidates.push({url:url.trim(),label});};
-  add(item.mp4Url||item.downloadUrl||item.videoUrl||item.directUrl||item.mediaUrl,'Video');
-  add(item.mp3Url||item.audioUrl,'Audio');
-  if(Array.isArray(item.formats))item.formats.forEach(f=>{if(f&&typeof f==='object')add(f.url||f.downloadUrl,(f.label||f.quality||f.format||'Media').toString());});
-  const valid=candidates.filter(x=>{try{const u=new URL(x.url,location.href);return (u.protocol==='https:'||u.protocol==='blob:')&&(/\.(mp4|m4v|webm|mp3|m4a|aac|ogg|wav)(?:[?#]|$)/i.test(u.pathname+u.search+u.hash)||u.protocol==='blob:');}catch(e){return false;}});
-  const unique=valid.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i);
-  if(!unique.length){window.showToast?.('This result is an embedded player, not a downloadable file. Downloads work when the source provides a direct MP4, MP3 or other media file.');return false;}
-  const startDownload=async choice=>{
-   try{
-    const u=new URL(choice.url,location.href);
-    const ext=(u.pathname.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||'mp4';
-    const filename=cleanName+'.'+ext;
-    // Fetch as a Blob when CORS permits, so Android browsers receive a real save operation.
-    try{const response=await fetch(u.href,{mode:'cors'});if(!response.ok)throw new Error('HTTP '+response.status);const blob=await response.blob();if(!blob.size)throw new Error('Empty media');const objectUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=objectUrl;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);window.showToast?.('Download started. Check your phone Downloads folder.');return true;}
-    catch(fetchError){const a=document.createElement('a');a.href=u.href;a.download=filename;a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove();window.showToast?.('Opening the provider file. If it plays instead, use the browser menu to download it.');return true;}
-   }catch(e){window.showToast?.('The provider file could not be downloaded.');return false;}
-  };
-  if(unique.length===1){startDownload(unique[0]);return true;}
-  let chooser=document.getElementById('vxDownloadChoice');if(chooser)chooser.remove();
-  chooser=document.createElement('div');chooser.id='vxDownloadChoice';chooser.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px';
-  const panel=document.createElement('div');panel.style.cssText='width:100%;max-width:360px;background:#17131d;border:1px solid #55377b;border-radius:16px;padding:16px;color:#fff;font:14px Arial';
-  const heading=document.createElement('strong');heading.textContent='Choose download format';heading.style.cssText='display:block;margin-bottom:12px;font-size:16px';panel.appendChild(heading);
-  unique.forEach(choice=>{const b=document.createElement('button');b.type='button';b.textContent=choice.label+' · '+((choice.url.match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i)||[])[1]||'file').toUpperCase();b.style.cssText='display:block;width:100%;margin:7px 0;padding:12px;border:0;border-radius:10px;background:#6d28d9;color:white;font-weight:800';b.onclick=()=>{chooser.remove();startDownload(choice);};panel.appendChild(b);});
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.style.cssText='display:block;width:100%;margin-top:8px;padding:10px;border:1px solid #49365b;border-radius:10px;background:#211a29;color:#fff';cancel.onclick=()=>chooser.remove();panel.appendChild(cancel);chooser.appendChild(panel);chooser.addEventListener('click',e=>{if(e.target===chooser)chooser.remove();});document.body.appendChild(chooser);return true;
+  const url=item&&(item.downloadUrl||item.videoUrl||item.directUrl);
+  if(!url){window.showToast?.('This video provider does not expose a downloadable file.');return false;}
+  try{const u=new URL(url);if(u.protocol!=='https:'||!(/\.(mp4|webm|mp3|m4a|ogg)(\?|$)/i.test(u.href))){window.showToast?.('Only direct media files made available by the provider can be downloaded.');return false;}const a=document.createElement('a');a.href=u.href;a.download='';a.rel='noopener';document.body.append(a);a.click();a.remove();return true;}catch(e){window.showToast?.('Download is not available for this source.');return false;}
  };
  // Default notifications preference ON; permission and server delivery remain controlled by the browser/service.
  try{let s=JSON.parse(localStorage.getItem('varonexa_profile_settings_v1')||'{}');if(!Object.prototype.hasOwnProperty.call(s,'pushEnabled'))s.pushEnabled=true;if(!Object.prototype.hasOwnProperty.call(s,'push'))s.push=true;localStorage.setItem('varonexa_profile_settings_v1',JSON.stringify(s));}catch(e){}
